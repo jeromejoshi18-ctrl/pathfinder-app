@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en" data-theme="light">
 
 <head>
@@ -437,7 +437,7 @@
               <button class="sbtn" style="flex:1;background:var(--mut)" onclick="requestImageFromApp('honor')"> Take Photo</button>
               <button class="sbtn" style="flex:1;background:var(--bg3);color:var(--txt)" onclick="document.getElementById('gallery-input-honor').click()"> Gallery</button>
             </div>
-            <input type="file" id="gallery-input-honor" style="display:none" accept="image/*" onchange="handleGalleryUpload(this, 'honor')">
+            <input type="file" id="gallery-input-honor" multiple style="display:none" accept="image/*" onchange="handleGalleryUpload(this, 'honor')">
             <button class="sbtn" style="background:linear-gradient(135deg,var(--accent),#3b82f6)" onclick="submitHonorDirect()"> Submit Honor to Instructor</button>
             
             <div style="margin-top:25px">
@@ -480,7 +480,7 @@
                 <button class="sbtn" style="flex:1;background:var(--mut)" onclick="triggerPhoto('requirement')"> Take Photo</button>
                 <button class="sbtn" style="flex:1;background:var(--bg3);color:var(--txt)" onclick="document.getElementById('gallery-input-requirement').click()"> Gallery</button>
               </div>
-              <input type="file" id="gallery-input-requirement" style="display:none" accept="image/*" onchange="handleGalleryUpload(this, 'requirement')">
+              <input type="file" id="gallery-input-requirement" multiple style="display:none" accept="image/*" onchange="handleGalleryUpload(this, 'requirement')">
               <button class="sbtn" style="background:linear-gradient(135deg,var(--accent),#3b82f6)" onclick="submitRequirementDirect()"> Submit Requirement</button>
             </div>
             <div style="margin-top:25px">
@@ -572,7 +572,7 @@
               <div style="display:flex;align-items:center;gap:10px;margin-bottom:15px">
                 <div style="font-size:12px;color:var(--mut);width:100px;flex-shrink:0"> Neatness</div>
                 <div class="stars-eval" id="stars-n">
-                   <span data-val="1" onclick="setEvalSc('n',1)"></span><span data-val="2" onclick="setEvalSc('n',2)"></span><span data-val="3" onclick="setEvalSc('n',3)"></span><span data-val="4" onclick="setEvalSc('n',4)"></span><span data-val="5" onclick="setEvalSc('n',5)"></span>
+                   <span data-val="1" onclick="setEvalSc('n',1)">★</span><span data-val="2" onclick="setEvalSc('n',2)">★</span><span data-val="3" onclick="setEvalSc('n',3)">★</span><span data-val="4" onclick="setEvalSc('n',4)">★</span><span data-val="5" onclick="setEvalSc('n',5)">★</span>
                 </div>
                 <div style="font-size:12px;color:var(--mut);min-width:26px" id="eval-sv-n">0/5</div>
               </div>
@@ -580,7 +580,7 @@
               <div style="display:flex;align-items:center;gap:10px">
                 <div style="font-size:12px;color:var(--mut);width:100px;flex-shrink:0"> Subject Clarity</div>
                 <div class="stars-eval" id="stars-c">
-                   <span data-val="1" onclick="setEvalSc('c',1)"></span><span data-val="2" onclick="setEvalSc('c',2)"></span><span data-val="3" onclick="setEvalSc('c',3)"></span><span data-val="4" onclick="setEvalSc('c',4)"></span><span data-val="5" onclick="setEvalSc('c',5)"></span>
+                   <span data-val="1" onclick="setEvalSc('c',1)">★</span><span data-val="2" onclick="setEvalSc('c',2)">★</span><span data-val="3" onclick="setEvalSc('c',3)">★</span><span data-val="4" onclick="setEvalSc('c',4)">★</span><span data-val="5" onclick="setEvalSc('c',5)">★</span>
                 </div>
                 <div style="font-size:12px;color:var(--mut);min-width:26px" id="eval-sv-c">0/5</div>
               </div>
@@ -737,8 +737,7 @@
               style="background:linear-gradient(135deg,#eff6ff,#dbeafe);border:1px solid #bfdbfe"></div>Sky Blue ☁️</div>
           <div class="theme-btn" id="thm-green" onclick="setTheme('green')">
             <div class="theme-swatch"
-              style="background:linear-gradient(135deg,#f0fdf4,#dcfce7);border:1px solid #bbf7d0"></div>Nature 🍃ÃƒÂ°Ã…Â¸Ã…â€™Ã‚Â¿
-          </div>
+              style="background:linear-gradient(135deg,#f0fdf4,#dcfce7);border:1px solid #bbf7d0"></div>Nature 🍃</div>
         </div>
       </div>
 
@@ -869,6 +868,8 @@
 </body>
 
 </html>
+
+
 
 
 

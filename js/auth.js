@@ -265,9 +265,12 @@
       try {
         if (!demoMode && typeof dbGet === 'function') {
           const data = await dbGet('devices/' + devId);
-          if (data && data.setupCompleted && Array.isArray(data.allowedNames)) {
+          if (data && (data.setupCompleted || data.setupDone === 'yes') && Array.isArray(data.allowedNames)) {
             localStorage.setItem('pf-device-setup', JSON.stringify(data));
             return data;
+          }
+          if (!data) {
+            await dbSet('devices/' + devId, { setupCompleted: false, setupDone: 'no', updatedAt: Date.now() });
           }
         }
       } catch (e) {
@@ -519,6 +522,7 @@
       const devId = getDeviceId();
       const payload = {
         setupCompleted: true,
+        setupDone: 'yes',
         allowedNames: window._obSelectedNames,
         updatedAt: Date.now()
       };

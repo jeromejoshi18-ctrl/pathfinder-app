@@ -1,4 +1,4 @@
-
+﻿
 function formatName(str) {
   if (!str) return 'Unknown';
   return str.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ');
@@ -245,18 +245,21 @@ function closeDevotionModal() {
 }
 
 function handleGalleryUpload(input, type) {
-  if (!input.files || !input.files[0]) return;
-  const file = input.files[0];
-  if (!file.type.startsWith('image/')) { toast('⚠️ Please select an image file'); return; }
-  
-  toast('Reading image...');
-  const reader = new FileReader();
-  reader.onload = e => {
-    if (window.receiveImageFromApp) {
-      window.receiveImageFromApp(e.target.result, type);
-    }
-  };
-  reader.readAsDataURL(file);
+  if (!input.files || input.files.length === 0) return;
+  const files = Array.from(input.files).filter(f => f.type.startsWith('image/'));
+  if (files.length === 0) { toast('⚠️ Please select image file(s)'); return; }
+
+  toast('Reading ' + files.length + ' image' + (files.length > 1 ? 's' : '') + '...');
+  files.forEach(file => {
+    const reader = new FileReader();
+    reader.onload = e => {
+      if (window.receiveImageFromApp) {
+        window.receiveImageFromApp(e.target.result, type);
+      }
+    };
+    reader.readAsDataURL(file);
+  });
+  input.value = '';
 }
 
 async function loadStudentHistory(type, targetId) {
@@ -1508,3 +1511,4 @@ window.updateMsg = function(key, text, isEdited, isDeleted) {
   }
   dbSet('clubs/' + clubKey + '/messages/' + activeChat + '/' + key + '/t', text);
 };
+
