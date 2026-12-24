@@ -296,6 +296,16 @@
       if (id('student-modal')?.style.display === 'flex') { closeStudentModal(); return; }
       if (id('class-modal')?.style.display === 'flex') { closeClassModal(); return; }
 
+      const obActive = id('onboarding-screen')?.classList.contains('active') && id('onboarding-screen')?.style.display !== 'none';
+      if (obActive) {
+        if (window._obCurrentStep > 1 && typeof obGoToStep === 'function') {
+          obGoToStep(window._obCurrentStep - 1);
+        } else {
+          toast('Tap Start to continue setup');
+        }
+        return;
+      }
+
       const authActive = id('auth-screen')?.classList.contains('active');
       const splashVisible = id('splash-screen')?.style.display !== 'none';
       if (authActive || splashVisible || !cu) return;
@@ -330,7 +340,13 @@
       }
       swTab('home', false);
     }
-    window.addEventListener('popstate', () => goBack());
+    try { history.pushState({ pf: true }, '', location.href); } catch (e) { }
+    window.addEventListener('popstate', () => {
+      if (!window._shouldExit) {
+        try { history.pushState({ pf: true }, '', location.href); } catch (e) { }
+      }
+      goBack();
+    });
     document.addEventListener('backbutton', (e) => {
       e.preventDefault();
       goBack();

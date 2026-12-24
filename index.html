@@ -162,11 +162,14 @@
   <!--  AUTH SCREEN  -->
   <!--  ONBOARDING SCREEN  -->
   <div class="screen" id="onboarding-screen" style="display:none">
-    <div class="ob-card" id="ob-step-1">
-      <div style="font-size:48px;margin-bottom:8px">🏕️</div>
-      <div class="ob-title">Welcome to the Pathfinder App!</div>
-      <div class="ob-sub">Let's set up your device in a few quick steps so only your selected accounts appear on the sign-in screen.</div>
-      <button class="btn-main" onclick="obGoToStep(2)">Start</button>
+    <div class="ob-card" id="ob-step-1" style="background:linear-gradient(135deg, var(--accent, #2563eb), #1e3a8a);color:#fff;border:none">
+      <div class="ob-title" style="color:#fff">Welcome to the Pathfinder App!</div>
+      <div class="ob-sub" style="color:rgba(255,255,255,0.88)">Let's set up your device in a few quick steps so only your selected accounts appear on the sign-in screen.</div>
+      <div style="background:rgba(255,255,255,0.14);border:1px solid rgba(255,255,255,0.25);border-radius:12px;padding:12px 14px;margin-bottom:20px;font-size:13px;line-height:1.5;font-style:italic;color:#fff">
+        "I can do all things through Christ who strengthens me."
+        <div style="font-style:normal;font-weight:700;font-size:11px;margin-top:4px;opacity:0.9">— Philippians 4:13</div>
+      </div>
+      <button class="btn-main" style="background:#fff;color:#1e3a8a" onclick="obGoToStep(2)">Start</button>
     </div>
 
     <div class="ob-card" id="ob-step-2" style="display:none">
@@ -176,6 +179,7 @@
       <input type="number" id="ob-count-input" class="inp" min="1" value="1" style="text-align:center;font-size:18px;font-weight:700;margin-bottom:10px" />
       <div class="err" id="ob-count-err"></div>
       <button class="btn-main" style="margin-top:8px" onclick="obSubmitCount()">Continue</button>
+      <button class="btn-main" style="margin-top:8px;background:var(--bg3);color:var(--txt);border:1px solid var(--border)" onclick="obGoToStep(1)">Back</button>
     </div>
 
     <div class="ob-card" id="ob-step-3" style="display:none;text-align:left">
@@ -188,6 +192,7 @@
       <div class="err" id="ob-step3-err"></div>
       <button class="btn-main" id="ob-add-btn" style="margin-top:10px;background:var(--bg3);color:var(--txt);border:1px solid var(--border)" onclick="obAddAccount()">+ Add Selected Account</button>
       <button class="btn-main" id="ob-finish-btn" style="margin-top:10px;display:none" onclick="obFinishSetup()">Confirm &amp; Finish</button>
+      <button class="btn-main" style="margin-top:8px;background:var(--bg3);color:var(--txt);border:1px solid var(--border)" onclick="obGoToStep(2)">Back</button>
     </div>
   </div>
 
@@ -724,15 +729,12 @@
         <div class="theme-grid">
           <div class="theme-btn s" id="thm-light" onclick="setTheme('light')">
             <div class="theme-swatch"
-              style="background:linear-gradient(135deg,#f0f4f8,#ffffff);border:1px solid #d1dae6"></div>Light ☀️ÃƒÂ¢Ã‹Å“Ã¢â€šÂ¬ÃƒÂ¯Ã‚Â¸Ã‚Â
-          </div>
+              style="background:linear-gradient(135deg,#f0f4f8,#ffffff);border:1px solid #d1dae6"></div>Light ☀️</div>
           <div class="theme-btn" id="thm-dark" onclick="setTheme('dark')">
-            <div class="theme-swatch" style="background:linear-gradient(135deg,#0f1923,#1a2535)"></div>Dark 🌙ÃƒÂ°Ã…Â¸Ã…â€™Ã¢â€žÂ¢
-          </div>
+            <div class="theme-swatch" style="background:linear-gradient(135deg,#0f1923,#1a2535)"></div>Dark 🌙</div>
           <div class="theme-btn" id="thm-blue" onclick="setTheme('blue')">
             <div class="theme-swatch"
-              style="background:linear-gradient(135deg,#eff6ff,#dbeafe);border:1px solid #bfdbfe"></div>Sky Blue ☁️ÃƒÂ°Ã…Â¸Ã¢â‚¬â„¢Ã¢â€žÂ¢
-          </div>
+              style="background:linear-gradient(135deg,#eff6ff,#dbeafe);border:1px solid #bfdbfe"></div>Sky Blue ☁️</div>
           <div class="theme-btn" id="thm-green" onclick="setTheme('green')">
             <div class="theme-swatch"
               style="background:linear-gradient(135deg,#f0fdf4,#dcfce7);border:1px solid #bbf7d0"></div>Nature 🍃ÃƒÂ°Ã…Â¸Ã…â€™Ã‚Â¿
@@ -867,6 +869,7 @@
 </body>
 
 </html>
+
 
 
 

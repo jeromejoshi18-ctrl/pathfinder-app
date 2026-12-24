@@ -22,7 +22,7 @@
       id('at-su').className = 'auth-tab' + (t === 'su' ? ' a' : '');
     }
     function pickRole(r) {
-      if ((r === 'instructor' || r === 'director') && !window._isOnboardingSetup) {
+      if (r === 'instructor' || r === 'director') {
         const code = prompt('Enter authorized code to select this role:');
         if (code !== '3456') {
           alert('Invalid code. You cannot select this role.');
@@ -375,6 +375,9 @@
         if (prevEl) {
           prevEl.style.display = 'none';
           prevEl.classList.remove('ios-zoom-out', 'ios-zoom-in');
+        }
+        if (window._obCurrentStep === 3 && stepNum < 3) {
+          obRestorePicker();
         }
         window._obCurrentStep = stepNum;
         if (stepNum === 3) {
