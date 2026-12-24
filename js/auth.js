@@ -1,4 +1,4 @@
-﻿
+
     // ═══════════════════════════════════════════════════
     // AUTH SYSTEM
     // ═══════════════════════════════════════════════════
@@ -22,7 +22,7 @@
       id('at-su').className = 'auth-tab' + (t === 'su' ? ' a' : '');
     }
     function pickRole(r) {
-      if (r === 'instructor' || r === 'director') {
+      if ((r === 'instructor' || r === 'director') && !window._isOnboardingSetup) {
         const code = prompt('Enter authorized code to select this role:');
         if (code !== '3456') {
           alert('Invalid code. You cannot select this role.');
@@ -239,3 +239,330 @@
     }
 
 
+
+    // ═══════════════════════════════════════════════════
+    // FIRST-TIME ONBOARDING & DEVICE SETUP
+    // ═══════════════════════════════════════════════════
+    window._isOnboardingSetup = false;
+    window._obTargetCount = 1;
+    window._obSelectedNames = [];
+    window._obCurrentStep = 1;
+    window._originalDropdownOptions = null;
+
+    function getDeviceId() {
+      let devId = localStorage.getItem('pf-device-id');
+      if (!devId) {
+        devId = (typeof crypto !== 'undefined' && crypto.randomUUID)
+          ? crypto.randomUUID()
+          : 'dev-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10);
+        localStorage.setItem('pf-device-id', devId);
+      }
+      return devId;
+    }
+
+    async function checkDeviceSetup() {
+      const devId = getDeviceId();
+      try {
+        if (!demoMode && typeof dbGet === 'function') {
+          const data = await dbGet('devices/' + devId);
+          if (data && data.setupCompleted && Array.isArray(data.allowedNames)) {
+            localStorage.setItem('pf-device-setup', JSON.stringify(data));
+            return data;
+          }
+        }
+      } catch (e) {
+        console.warn('Could not check device setup in Firebase, falling back to local:', e);
+      }
+      try {
+        const local = localStorage.getItem('pf-device-setup');
+        if (local) {
+          const parsed = JSON.parse(local);
+          if (parsed && parsed.setupCompleted && Array.isArray(parsed.allowedNames)) {
+            return parsed;
+          }
+        }
+      } catch (e) { }
+      return { setupCompleted: false, allowedNames: [] };
+    }
+
+    function cacheOriginalDropdowns() {
+      if (window._originalDropdownOptions) return;
+      window._originalDropdownOptions = {};
+      ['si-username', 'si-instructor', 'si-director'].forEach(selId => {
+        const sel = id(selId);
+        if (!sel) return;
+        window._originalDropdownOptions[selId] = Array.from(sel.options).map(opt => ({
+          value: opt.value,
+          text: opt.textContent
+        }));
+      });
+    }
+
+    function filterDropdownsByAllowedNames(allowedNames) {
+      cacheOriginalDropdowns();
+      if (!Array.isArray(allowedNames) || allowedNames.length === 0) return;
+      const allowedSet = new Set(allowedNames.map(n => n.trim().toLowerCase()));
+      ['si-username', 'si-instructor', 'si-director'].forEach(selId => {
+        const sel = id(selId);
+        const orig = window._originalDropdownOptions[selId];
+        if (!sel || !orig) return;
+        sel.innerHTML = '';
+        orig.forEach(opt => {
+          if (opt.value === '' || allowedSet.has(opt.value.trim().toLowerCase())) {
+            const o = document.createElement('option');
+            o.value = opt.value;
+            o.textContent = opt.text;
+            sel.appendChild(o);
+          }
+        });
+      });
+    }
+
+    function resetDropdownsForSetup() {
+      cacheOriginalDropdowns();
+      ['si-username', 'si-instructor', 'si-director'].forEach(selId => {
+        const sel = id(selId);
+        const orig = window._originalDropdownOptions[selId];
+        if (!sel || !orig) return;
+        sel.innerHTML = '';
+        orig.forEach(opt => {
+          const o = document.createElement('option');
+          o.value = opt.value;
+          o.textContent = opt.text;
+          sel.appendChild(o);
+        });
+      });
+    }
+
+    function startOnboarding() {
+      window._isOnboardingSetup = true;
+      window._obTargetCount = 1;
+      window._obSelectedNames = [];
+      window._obCurrentStep = 1;
+      resetDropdownsForSetup();
+
+      const auth = id('auth-screen');
+      if (auth) {
+        auth.classList.remove('active');
+        auth.style.display = 'none';
+      }
+
+      const ob = id('onboarding-screen');
+      if (ob) {
+        ob.style.display = 'flex';
+        ob.classList.add('active');
+      }
+
+      ['ob-step-1', 'ob-step-2', 'ob-step-3'].forEach((sId, idx) => {
+        const el = id(sId);
+        if (!el) return;
+        el.classList.remove('ios-zoom-in', 'ios-zoom-out');
+        if (idx === 0) {
+          el.style.display = 'block';
+          el.classList.add('ios-zoom-in');
+        } else {
+          el.style.display = 'none';
+        }
+      });
+    }
+
+    function obGoToStep(stepNum) {
+      const prevEl = id('ob-step-' + window._obCurrentStep);
+      const nextEl = id('ob-step-' + stepNum);
+      if (!nextEl) return;
+
+      const showNext = () => {
+        if (prevEl) {
+          prevEl.style.display = 'none';
+          prevEl.classList.remove('ios-zoom-out', 'ios-zoom-in');
+        }
+        window._obCurrentStep = stepNum;
+        if (stepNum === 3) {
+          obMountPicker();
+          obUpdateProgressUI();
+        }
+        nextEl.style.display = 'block';
+        nextEl.classList.remove('ios-zoom-out');
+        void nextEl.offsetWidth;
+        nextEl.classList.add('ios-zoom-in');
+      };
+
+      if (prevEl && prevEl.style.display !== 'none') {
+        prevEl.classList.remove('ios-zoom-in');
+        prevEl.classList.add('ios-zoom-out');
+        setTimeout(showNext, 220);
+      } else {
+        showNext();
+      }
+    }
+
+    function obSubmitCount() {
+      const inp = id('ob-count-input');
+      const err = id('ob-count-err');
+      if (err) err.textContent = '';
+      const val = parseInt(inp ? inp.value : '0', 10);
+      if (isNaN(val) || val < 1) {
+        if (err) err.textContent = 'Please enter at least 1 account.';
+        return;
+      }
+      window._obTargetCount = val;
+      window._obSelectedNames = [];
+      obGoToStep(3);
+    }
+
+    function obMountPicker() {
+      const host = id('ob-picker-host');
+      const formSi = id('form-si');
+      if (!host || !formSi) return;
+      // Move role, dir-subrole, cls-picker, slot-picker, and name fields into ob-picker-host
+      const idsToMove = ['dir-subrole', 'cls-picker', 'slot-picker', 'username-field', 'instructor-name-field', 'director-name-field'];
+      // Also move the label "I am a..." and .role-row-3
+      const roleRow = formSi.querySelector('.role-row-3');
+      const roleLbl = roleRow ? roleRow.previousElementSibling : null;
+      if (roleLbl && !host.contains(roleLbl)) host.appendChild(roleLbl);
+      if (roleRow && !host.contains(roleRow)) host.appendChild(roleRow);
+      idsToMove.forEach(elId => {
+        const el = id(elId);
+        if (el && !host.contains(el)) host.appendChild(el);
+      });
+    }
+
+    function obRestorePicker() {
+      const host = id('ob-picker-host');
+      const formSi = id('form-si');
+      const siErr = id('si-err');
+      if (!host || !formSi || !siErr) return;
+      while (host.firstChild) {
+        formSi.insertBefore(host.firstChild, siErr);
+      }
+    }
+
+    function obUpdateProgressUI() {
+      const prog = id('ob-progress');
+      const chips = id('ob-selected-chips');
+      const addBtn = id('ob-add-btn');
+      const finBtn = id('ob-finish-btn');
+      const count = window._obSelectedNames.length;
+      const target = window._obTargetCount;
+
+      if (prog) prog.textContent = 'Selected ' + count + ' of ' + target + ' account' + (target === 1 ? '' : 's');
+      if (chips) {
+        chips.innerHTML = window._obSelectedNames.map(name =>
+          '<span class="ob-chip">' + esc(name) + ' <button type="button" class="ob-chip-rm" onclick="obRemoveAccount(\'' + esc(name).replace(/'/g, "\\'") + '\')">&times;</button></span>'
+        ).join('');
+      }
+      if (addBtn) addBtn.style.display = count >= target ? 'none' : 'block';
+      if (finBtn) finBtn.style.display = count >= target ? 'block' : 'none';
+
+      // Disable already-selected names in dropdowns
+      const selectedSet = new Set(window._obSelectedNames.map(n => n.toLowerCase()));
+      ['si-username', 'si-instructor', 'si-director'].forEach(selId => {
+        const sel = id(selId);
+        if (!sel) return;
+        Array.from(sel.options).forEach(opt => {
+          if (opt.value) {
+            opt.disabled = selectedSet.has(opt.value.trim().toLowerCase());
+          }
+        });
+      });
+    }
+
+    function obAddAccount() {
+      const err = id('ob-step3-err');
+      if (err) err.textContent = '';
+
+      if (!selRole) {
+        if (err) err.textContent = 'Please select a role first.';
+        return;
+      }
+
+      let name = '';
+      if (selRole === 'student') name = id('si-username')?.value.trim() || '';
+      else if (selRole === 'instructor') name = id('si-instructor')?.value.trim() || '';
+      else if (selRole === 'director') name = id('si-director')?.value.trim() || '';
+
+      if (!name) {
+        if (err) err.textContent = 'Please select a name from the dropdown.';
+        return;
+      }
+
+      if (window._obSelectedNames.some(n => n.toLowerCase() === name.toLowerCase())) {
+        if (err) err.textContent = 'That account is already selected.';
+        return;
+      }
+
+      if (window._obSelectedNames.length >= window._obTargetCount) {
+        if (err) err.textContent = 'You have already selected all required accounts.';
+        return;
+      }
+
+      window._obSelectedNames.push(name);
+      // Reset dropdown selection
+      if (selRole === 'student' && id('si-username')) id('si-username').value = '';
+      if (selRole === 'instructor' && id('si-instructor')) id('si-instructor').value = '';
+      if (selRole === 'director' && id('si-director')) id('si-director').value = '';
+
+      obUpdateProgressUI();
+    }
+
+    function obRemoveAccount(name) {
+      window._obSelectedNames = window._obSelectedNames.filter(n => n !== name);
+      obUpdateProgressUI();
+    }
+
+    async function obFinishSetup() {
+      if (window._obSelectedNames.length < window._obTargetCount) return;
+      load('Saving device setup...');
+      const devId = getDeviceId();
+      const payload = {
+        setupCompleted: true,
+        allowedNames: window._obSelectedNames,
+        updatedAt: Date.now()
+      };
+
+      localStorage.setItem('pf-device-setup', JSON.stringify(payload));
+      try {
+        if (!demoMode && typeof dbSet === 'function') {
+          await dbSet('devices/' + devId, payload);
+        }
+      } catch (e) {
+        console.warn('Could not save device setup to Firebase:', e);
+      }
+
+      hideLoad();
+      window._isOnboardingSetup = false;
+
+      const ob = id('onboarding-screen');
+      const step3 = id('ob-step-3');
+      if (step3) {
+        step3.classList.remove('ios-zoom-in');
+        step3.classList.add('ios-zoom-out');
+      }
+
+      setTimeout(() => {
+        if (ob) {
+          ob.classList.remove('active');
+          ob.style.display = 'none';
+        }
+        obRestorePicker();
+        filterDropdownsByAllowedNames(window._obSelectedNames);
+
+        // Reset role selection for clean sign-in
+        selRole = '';
+        selClass = '';
+        selSlot = '';
+        selDirType = '';
+        ['student', 'instructor', 'director'].forEach(x => id('rb-' + x)?.classList.remove('s'));
+        ['dir-subrole', 'cls-picker', 'slot-picker', 'username-field', 'instructor-name-field', 'director-name-field'].forEach(f => {
+          const el = id(f);
+          if (el) el.style.display = 'none';
+        });
+
+        const auth = id('auth-screen');
+        if (auth) {
+          auth.style.display = 'flex';
+          auth.classList.add('active', 'ios-zoom-in');
+          buildModeBadge();
+        }
+      }, 240);
+    }

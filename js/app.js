@@ -49,13 +49,28 @@
           return;
         }
 
-        const proceed = () => {
+        const proceed = async () => {
           if (!navigator.onLine && !demoMode) {
             window.location.href = 'offline/index.html';
             return;
           }
-          if (cu && clubKey) launch();
-          else showAuth();
+          if (cu && clubKey) {
+            launch();
+          } else {
+            const setup = typeof checkDeviceSetup === 'function' ? await checkDeviceSetup() : { setupCompleted: true, allowedNames: [] };
+            if (setup && setup.setupCompleted) {
+              if (typeof filterDropdownsByAllowedNames === 'function' && setup.allowedNames && setup.allowedNames.length > 0) {
+                filterDropdownsByAllowedNames(setup.allowedNames);
+              }
+              showAuth();
+              const auth = id('auth-screen');
+              if (auth) auth.classList.add('ios-zoom-in');
+            } else if (typeof startOnboarding === 'function') {
+              startOnboarding();
+            } else {
+              showAuth();
+            }
+          }
         };
 
         if (splash) {
