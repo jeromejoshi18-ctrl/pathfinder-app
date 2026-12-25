@@ -39,6 +39,9 @@
       const userField = id('username-field'); if (userField) userField.style.display = (r === 'student') ? 'block' : 'none';
       const dirField = id('director-name-field'); if (dirField) dirField.style.display = (r === 'director') ? 'block' : 'none';
       const emailField = id('email-field'); if (emailField) emailField.style.display = (r === 'instructor') ? 'none' : 'block';
+      if (!window._isOnboardingSetup && typeof filterDropdownsByAllowedNames === 'function') {
+        filterDropdownsByAllowedNames(window._allowedNamesCache || []);
+      }
     }
     function pickDirType(t) {
       selDirType = t;
@@ -59,6 +62,9 @@
       document.querySelectorAll('.c-btn').forEach(b => b.classList.remove('s'));
       id('cb-' + cid)?.classList.add('s');
       id('mg-note').style.display = cid === 'masterguide' ? 'flex' : 'none';
+      if (!window._isOnboardingSetup && typeof filterDropdownsByAllowedNames === 'function') {
+        filterDropdownsByAllowedNames(window._allowedNamesCache || []);
+      }
     }
 
     // ═══════════════════════════════════════════════════
@@ -83,6 +89,27 @@
       if (!username) { setErr('si-err', 'Please enter your name or select one from the list.'); return; }
       if (selRole === 'director' && !selDirType) { setErr('si-err', 'Please select Director or Deputy Director.'); return; }
       if ((selRole === 'student' || selRole === 'instructor') && !selClass) { setErr('si-err', 'Please select your class.'); return; }
+      if (selRole === 'instructor' && !selSlot) { setErr('si-err', 'Please select Instructor 1 or Instructor 2.'); return; }
+
+      if (Array.isArray(window._allowedAccounts) && window._allowedAccounts.length > 0) {
+        const setupAcc = window._allowedAccounts.find(a => a && a.name && a.name.trim().toLowerCase() === username.toLowerCase());
+        if (setupAcc) {
+          if (setupAcc.role && setupAcc.role !== selRole) {
+            setErr('si-err', 'This name is already registered as a ' + setupAcc.role + '.');
+            return;
+          }
+          if ((selRole === 'student' || selRole === 'instructor') && setupAcc.classId && setupAcc.classId !== selClass) {
+            const pCls = CLASSES.find(c => c.id === setupAcc.classId);
+            const clsName = pCls ? pCls.n : setupAcc.classId;
+            setErr('si-err', 'This name is already registered in the ' + clsName + ' class.');
+            return;
+          }
+          if (selRole === 'instructor' && setupAcc.slot && setupAcc.slot !== selSlot) {
+            setErr('si-err', 'You are registered as Instructor ' + (setupAcc.slot === 'slot1' ? '1' : '2') + '. Please select your correct position.');
+            return;
+          }
+        }
+      }
 
       load('Signing in...');
       // Look up user by email key in DB
@@ -95,7 +122,7 @@
           const allAcc = await dbGet('accounts') || {};
           const slotTaken = Object.values(allAcc).some(a =>
             a.role === 'instructor' &&
-            san(a.clubName || '') === san('Oasis Pathfinder Club') &&
+            san(a.clubName || 'Oasis Pathfinder Club') === san('Oasis Pathfinder Club') &&
             a.classId === selClass &&
             a.slot === selSlot
           );
@@ -115,27 +142,51 @@
           classId: selClass || 'all',
           slot: selRole === 'instructor' ? selSlot : '',
           clubName: 'Oasis Pathfinder Club',
+          setupDone: 'yes',
           createdAt: Date.now()
         };
         await dbSet('accounts/' + usernameKey, p);
       } else {
         // Prevent duplicate creation/signing into wrong role or class
-        if (p.role !== selRole) {
+        if (p.role && p.role !== selRole) {
           hideLoad();
           setErr('si-err', 'This name is already registered as a ' + p.role + '.');
           return;
         }
-        if ((selRole === 'student' || selRole === 'instructor') && p.classId !== selClass) {
+        if ((selRole === 'student' || selRole === 'instructor') && p.classId && p.classId !== selClass) {
           hideLoad();
           const pCls = CLASSES.find(c => c.id === p.classId);
           const clsName = pCls ? pCls.n : p.classId;
           setErr('si-err', 'This name is already registered in the ' + clsName + ' class.');
           return;
         }
-        if (selRole === 'instructor' && p.slot !== selSlot) {
-          hideLoad();
-          setErr('si-err', 'You are registered as Instructor ' + (p.slot === 'slot1' ? '1' : '2') + '. Please select your correct position.');
-          return;
+        if (selRole === 'instructor') {
+          if (p.slot && p.slot !== selSlot) {
+            hideLoad();
+            setErr('si-err', 'You are registered as Instructor ' + (p.slot === 'slot1' ? '1' : '2') + '. Please select your correct position.');
+            return;
+          }
+          if (!p.slot) {
+            const allAcc = await dbGet('accounts') || {};
+            const slotTaken = Object.values(allAcc).some(a =>
+              a.role === 'instructor' &&
+              san(a.clubName || 'Oasis Pathfinder Club') === san(p.clubName || 'Oasis Pathfinder Club') &&
+              a.classId === selClass &&
+              a.slot === selSlot &&
+              san(a.name || '') !== usernameKey
+            );
+            if (slotTaken) {
+              hideLoad();
+              setErr('si-err', 'Instructor ' + (selSlot === 'slot1' ? '1' : '2') + ' is already filled for this class.');
+              return;
+            }
+            p.slot = selSlot;
+            await dbSet('accounts/' + usernameKey, { slot: selSlot });
+          }
+        }
+        if (selRole === 'director' && !p.dirType && selDirType) {
+          p.dirType = selDirType;
+          await dbSet('accounts/' + usernameKey, { dirType: selDirType });
         }
       }
 
@@ -234,7 +285,16 @@
     async function doSignOut() {
       if (confirm('Sign out of PathfinderApp?')) {
         if (msgOff) { clearInterval(msgOff); msgOff = null; }
-        cu = null; show('auth-screen'); id('msg-list').innerHTML = ''; toast('Signed out.');
+        localStorage.removeItem('pf-cu');
+        localStorage.removeItem('pf-club');
+        cu = null;
+        resetAuthPickerSelections();
+        if (typeof filterDropdownsByAllowedNames === 'function') {
+          filterDropdownsByAllowedNames(window._allowedNamesCache || []);
+        }
+        show('auth-screen');
+        id('msg-list').innerHTML = '';
+        toast('Signed out.');
       }
     }
 
@@ -246,6 +306,8 @@
     window._isOnboardingSetup = false;
     window._obTargetCount = 1;
     window._obSelectedNames = [];
+    window._obSelectedAccounts = [];
+    window._allowedAccounts = [];
     window._obCurrentStep = 1;
     window._originalDropdownOptions = null;
 
@@ -266,6 +328,7 @@
         if (!demoMode && typeof dbGet === 'function') {
           const data = await dbGet('devices/' + devId);
           if (data && (data.setupCompleted || data.setupDone === 'yes') && Array.isArray(data.allowedNames)) {
+            window._allowedAccounts = Array.isArray(data.allowedAccounts) ? data.allowedAccounts : [];
             localStorage.setItem('pf-device-setup', JSON.stringify(data));
             return data;
           }
@@ -281,11 +344,12 @@
         if (local) {
           const parsed = JSON.parse(local);
           if (parsed && parsed.setupCompleted && Array.isArray(parsed.allowedNames)) {
+            window._allowedAccounts = Array.isArray(parsed.allowedAccounts) ? parsed.allowedAccounts : [];
             return parsed;
           }
         }
       } catch (e) { }
-      return { setupCompleted: false, allowedNames: [] };
+      return { setupCompleted: false, allowedNames: [], allowedAccounts: [] };
     }
 
     function cacheOriginalDropdowns() {
@@ -303,15 +367,40 @@
 
     function filterDropdownsByAllowedNames(allowedNames) {
       cacheOriginalDropdowns();
-      if (!Array.isArray(allowedNames) || allowedNames.length === 0) return;
-      const allowedSet = new Set(allowedNames.map(n => n.trim().toLowerCase()));
+      window._allowedNamesCache = Array.isArray(allowedNames) ? allowedNames : [];
+      const hasAccounts = Array.isArray(window._allowedAccounts) && window._allowedAccounts.length > 0;
+      if (!hasAccounts && window._allowedNamesCache.length === 0) return;
+
+      const allowedSet = new Set(window._allowedNamesCache.map(n => n.trim().toLowerCase()));
+      const roleMap = { 'si-username': 'student', 'si-instructor': 'instructor', 'si-director': 'director' };
+
       ['si-username', 'si-instructor', 'si-director'].forEach(selId => {
         const sel = id(selId);
         const orig = window._originalDropdownOptions[selId];
         if (!sel || !orig) return;
+        const targetRole = roleMap[selId];
         sel.innerHTML = '';
         orig.forEach(opt => {
-          if (opt.value === '' || allowedSet.has(opt.value.trim().toLowerCase())) {
+          if (opt.value === '') {
+            const o = document.createElement('option');
+            o.value = opt.value;
+            o.textContent = opt.text;
+            sel.appendChild(o);
+            return;
+          }
+          const valLower = opt.value.trim().toLowerCase();
+          let isAllowed = false;
+          if (hasAccounts) {
+            isAllowed = window._allowedAccounts.some(acc => {
+              if (!acc || !acc.name) return false;
+              if (acc.name.trim().toLowerCase() !== valLower) return false;
+              if (acc.role && acc.role !== targetRole) return false;
+              return true;
+            });
+          } else {
+            isAllowed = allowedSet.has(valLower);
+          }
+          if (isAllowed) {
             const o = document.createElement('option');
             o.value = opt.value;
             o.textContent = opt.text;
@@ -337,12 +426,32 @@
       });
     }
 
+    function resetAuthPickerSelections() {
+      selRole = null;
+      selClass = null;
+      selSlot = null;
+      selDirType = null;
+      document.querySelectorAll('.r-btn.s, .c-btn.s').forEach(el => el.classList.remove('s'));
+      ['dir-subrole', 'cls-picker', 'slot-picker', 'username-field', 'instructor-name-field', 'director-name-field', 'mg-note'].forEach(f => {
+        const el = id(f);
+        if (el) el.style.display = 'none';
+      });
+      ['si-username', 'si-instructor', 'si-director'].forEach(s => {
+        const el = id(s);
+        if (el) el.value = '';
+      });
+      setErr('si-err', '');
+      setErr('ob-step3-err', '');
+    }
+
     function startOnboarding() {
       window._isOnboardingSetup = true;
       window._obTargetCount = 1;
       window._obSelectedNames = [];
+      window._obSelectedAccounts = [];
       window._obCurrentStep = 1;
       resetDropdownsForSetup();
+      resetAuthPickerSelections();
 
       const auth = id('auth-screen');
       if (auth) {
@@ -404,15 +513,15 @@
 
     function obSubmitCount() {
       const inp = id('ob-count-input');
-      const err = id('ob-count-err');
-      if (err) err.textContent = '';
+      setErr('ob-count-err', '');
       const val = parseInt(inp ? inp.value : '0', 10);
       if (isNaN(val) || val < 1) {
-        if (err) err.textContent = 'Please enter at least 1 account.';
+        setErr('ob-count-err', 'Please enter at least 1 account.');
         return;
       }
       window._obTargetCount = val;
       window._obSelectedNames = [];
+      window._obSelectedAccounts = [];
       obGoToStep(3);
     }
 
@@ -474,11 +583,15 @@
     }
 
     function obAddAccount() {
-      const err = id('ob-step3-err');
-      if (err) err.textContent = '';
+      setErr('ob-step3-err', '');
 
       if (!selRole) {
-        if (err) err.textContent = 'Please select a role first.';
+        setErr('ob-step3-err', 'Please select a role first.');
+        return;
+      }
+
+      if ((selRole === 'student' || selRole === 'instructor') && !selClass) {
+        setErr('ob-step3-err', 'Please select a class first.');
         return;
       }
 
@@ -488,21 +601,28 @@
       else if (selRole === 'director') name = id('si-director')?.value.trim() || '';
 
       if (!name) {
-        if (err) err.textContent = 'Please select a name from the dropdown.';
+        setErr('ob-step3-err', 'Please select a name from the dropdown.');
         return;
       }
 
       if (window._obSelectedNames.some(n => n.toLowerCase() === name.toLowerCase())) {
-        if (err) err.textContent = 'That account is already selected.';
+        setErr('ob-step3-err', 'That account is already selected.');
         return;
       }
 
       if (window._obSelectedNames.length >= window._obTargetCount) {
-        if (err) err.textContent = 'You have already selected all required accounts.';
+        setErr('ob-step3-err', 'You have already selected all required accounts.');
         return;
       }
 
       window._obSelectedNames.push(name);
+      window._obSelectedAccounts.push({
+        name: name,
+        role: selRole,
+        classId: (selRole === 'student' || selRole === 'instructor') ? selClass : 'all',
+        slot: selRole === 'instructor' ? (selSlot || '') : '',
+        dirType: selRole === 'director' ? (selDirType || '') : ''
+      });
       // Reset dropdown selection
       if (selRole === 'student' && id('si-username')) id('si-username').value = '';
       if (selRole === 'instructor' && id('si-instructor')) id('si-instructor').value = '';
@@ -513,6 +633,7 @@
 
     function obRemoveAccount(name) {
       window._obSelectedNames = window._obSelectedNames.filter(n => n !== name);
+      window._obSelectedAccounts = window._obSelectedAccounts.filter(a => a.name !== name);
       obUpdateProgressUI();
     }
 
@@ -524,13 +645,30 @@
         setupCompleted: true,
         setupDone: 'yes',
         allowedNames: window._obSelectedNames,
+        allowedAccounts: window._obSelectedAccounts,
         updatedAt: Date.now()
       };
+      window._allowedAccounts = window._obSelectedAccounts;
 
       localStorage.setItem('pf-device-setup', JSON.stringify(payload));
       try {
         if (!demoMode && typeof dbSet === 'function') {
           await dbSet('devices/' + devId, payload);
+          for (const acc of window._obSelectedAccounts) {
+            const accKey = san(acc.name);
+            const existingAcc = typeof dbGet === 'function' ? await dbGet('accounts/' + accKey) : null;
+            await dbSet('accounts/' + accKey, {
+              name: acc.name,
+              email: (existingAcc && existingAcc.email) || acc.name,
+              role: acc.role,
+              dirType: acc.dirType || (existingAcc && existingAcc.dirType) || '',
+              classId: acc.classId || 'all',
+              slot: acc.slot || (existingAcc && existingAcc.slot) || '',
+              clubName: (existingAcc && existingAcc.clubName) || 'Oasis Pathfinder Club',
+              setupDone: 'yes',
+              createdAt: (existingAcc && existingAcc.createdAt) || Date.now()
+            });
+          }
         }
       } catch (e) {
         console.warn('Could not save device setup to Firebase:', e);
@@ -553,17 +691,7 @@
         }
         obRestorePicker();
         filterDropdownsByAllowedNames(window._obSelectedNames);
-
-        // Reset role selection for clean sign-in
-        selRole = '';
-        selClass = '';
-        selSlot = '';
-        selDirType = '';
-        ['student', 'instructor', 'director'].forEach(x => id('rb-' + x)?.classList.remove('s'));
-        ['dir-subrole', 'cls-picker', 'slot-picker', 'username-field', 'instructor-name-field', 'director-name-field'].forEach(f => {
-          const el = id(f);
-          if (el) el.style.display = 'none';
-        });
+        resetAuthPickerSelections();
 
         const auth = id('auth-screen');
         if (auth) {

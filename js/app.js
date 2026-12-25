@@ -55,6 +55,7 @@
             return;
           }
           if (cu && clubKey) {
+            if (typeof checkDeviceSetup === 'function') checkDeviceSetup().catch(() => {});
             launch();
           } else {
             const setup = typeof checkDeviceSetup === 'function' ? await checkDeviceSetup() : { setupCompleted: true, allowedNames: [] };
